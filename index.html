@@ -1,565 +1,232 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
-    <title>My Civics Sense Corner: find the nearest public dustbin</title>
-    <meta
-      name="description"
-      content="Free map of public dustbins in India. Find the nearest one, add one you know, or report a place that needs one."
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
-    />
-    <style>
-      :root {
-        --ink: #14211b;
-        --paper: #f2f5f3;
-        --green: #1f7a4d;
-        --orange: #c2410c;
-        --line: #cfd8d3;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      html,
-      body {
-        height: 100%;
-        margin: 0;
-      }
-      body {
-        font:
-          500 16px/1.4 "Bricolage Grotesque",
-          system-ui,
-          sans-serif;
-        color: var(--ink);
-        background: var(--paper);
-      }
-      #map {
-        position: absolute;
-        inset: 0;
-      }
-      header {
-        position: absolute;
-        z-index: 1000;
-        top: 0;
-        left: 0;
-        right: 0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
-        background: var(--paper);
-        border-bottom: 1px solid var(--line);
-      }
-      h1 {
-        font-size: 18px;
-        line-height: 1.1;
-        margin: 0;
-      }
-      h1 small {
-        display: block;
-        font-weight: 500;
-        font-size: 13px;
-        opacity: 0.75;
-      }
-      button {
-        font: inherit;
-        cursor: pointer;
-        border: 0;
-        border-radius: 10px;
-        padding: 12px 16px;
-        color: #fff;
-        background: var(--ink);
-      }
-      button:focus-visible,
-      input:focus-visible,
-      textarea:focus-visible {
-        outline: 3px solid #2563eb;
-        outline-offset: 2px;
-      }
-      #find {
-        padding: 9px 12px;
-        background: #fff;
-        color: var(--ink);
-        border: 1px solid var(--line);
-      }
-      #bar {
-        position: absolute;
-        z-index: 1000;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        display: flex;
-        gap: 10px;
-        padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-        background: var(--paper);
-        border-top: 1px solid var(--line);
-      }
-      #bar button,
-      #pickbar button {
-        flex: 1;
-      }
-      #addBin,
-      #confirm {
-        background: var(--green);
-      }
-      #addMissing {
-        background: var(--orange);
-      }
-      #pickbar,
-      #hint,
-      #pin {
-        display: none;
-      }
-      body.pick #bar {
-        display: none;
-      }
-      body.pick #pickbar {
-        display: flex;
-        position: absolute;
-        z-index: 1000;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        gap: 10px;
-        padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-        background: var(--paper);
-        border-top: 1px solid var(--line);
-      }
-      body.pick #cancel {
-        background: #fff;
-        color: var(--ink);
-        border: 1px solid var(--line);
-      }
-      body.pick #hint {
-        display: block;
-        position: absolute;
-        z-index: 1000;
-        top: calc(64px + env(safe-area-inset-top));
-        left: 14px;
-        right: 14px;
-        padding: 10px 12px;
-        border-radius: 10px;
-        background: var(--ink);
-        color: #fff;
-        text-align: center;
-      }
-      body.pick #pin {
-        display: block;
-        position: absolute;
-        z-index: 900;
-        left: 50%;
-        top: 50%;
-        width: 28px;
-        height: 28px;
-        margin: -14px 0 0 -14px;
-        border: 4px solid var(--green);
-        border-radius: 50%;
-        background: #ffffffaa;
-        pointer-events: none;
-      }
-      body.pick.missing #pin {
-        border-color: var(--orange);
-      }
-      .leaflet-top.leaflet-right {
-        margin-top: calc(72px + env(safe-area-inset-top));
-      }
-      .dot {
-        display: block;
-        width: var(--s);
-        height: var(--s);
-        border-radius: 50%;
-        background: var(--c);
-        border: 2px solid #fff;
-        box-shadow: 0 0 0 1px #0005;
-      }
-      .leaflet-popup-content {
-        font:
-          500 15px/1.4 "Bricolage Grotesque",
-          system-ui,
-          sans-serif;
-        margin: 12px 14px;
-      }
-      .leaflet-popup-content img {
-        display: block;
-        width: 100%;
-        max-width: 220px;
-        border-radius: 8px;
-        margin: 8px 0;
-      }
-      .leaflet-popup-content p {
-        margin: 4px 0;
-      }
-      .leaflet-popup-content .row {
-        display: flex;
-        gap: 8px;
-        margin-top: 8px;
-      }
-      .leaflet-popup-content .row button {
-        padding: 8px 10px;
-        font-size: 14px;
-      }
-      dialog {
-        width: min(92vw, 420px);
-        border: 0;
-        border-radius: 14px;
-        padding: 18px;
-        color: var(--ink);
-      }
-      dialog::backdrop {
-        background: #0008;
-      }
-      dialog h2 {
-        margin: 0 0 12px;
-        font-size: 20px;
-      }
-      label {
-        display: block;
-        margin: 10px 0 4px;
-      }
-      textarea,
-      input[type="file"] {
-        width: 100%;
-        font: inherit;
-        padding: 10px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-      }
-      .hp {
-        position: absolute;
-        left: -9999px;
-      }
-      .actions {
-        display: flex;
-        gap: 10px;
-        margin-top: 16px;
-      }
-      .actions button {
-        flex: 1;
-      }
-      #toast {
-        position: absolute;
-        z-index: 2000;
-        left: 50%;
-        bottom: calc(90px + env(safe-area-inset-bottom));
-        transform: translateX(-50%);
-        max-width: 90vw;
-        padding: 10px 14px;
-        border-radius: 10px;
-        background: var(--ink);
-        color: #fff;
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.2s;
-      }
-      #toast.on {
-        opacity: 1;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #toast {
-          transition: none;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <h1>
-        My Civics Sense Corner<small>Find the nearest public dustbin</small>
-      </h1>
-      <button id="find" type="button">Find me</button>
-    </header>
-    <div id="map"></div>
-    <div id="pin"></div>
-    <div id="hint"></div>
-    <div id="bar">
-      <button id="addBin" type="button">Add a dustbin</button>
-      <button id="addMissing" type="button">No dustbin here</button>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Civics Sense Corner: find the nearest public dustbin</title>
+<meta name="description" content="Free map of public dustbins in India. Find the nearest one, add one you know, or report a place that needs one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--ink:#14211b;--paper:#f2f5f3;--green:#1f7a4d;--orange:#c2410c;--line:#cfd8d3}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:500 16px/1.4 "Bricolage Grotesque",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+#map{position:absolute;inset:0}
+header{position:absolute;z-index:1000;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--paper);border-bottom:1px solid var(--line)}
+h1{font-size:18px;line-height:1.1;margin:0}
+h1 small{display:block;font-weight:500;font-size:13px;opacity:.75}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:12px 16px;color:#fff;background:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+#find{padding:9px 12px;background:#fff;color:var(--ink);border:1px solid var(--line)}
+#bar{position:absolute;z-index:1000;left:0;right:0;bottom:0;display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line)}
+#bar button,#pickbar button{flex:1}
+#addBin,#confirm{background:var(--green)}
+#addMissing{background:var(--orange)}
+#pickbar,#hint,#pin{display:none}
+body.pick #bar{display:none}
+body.pick #pickbar{display:flex;position:absolute;z-index:1000;left:0;right:0;bottom:0;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line)}
+body.pick #cancel{background:#fff;color:var(--ink);border:1px solid var(--line)}
+body.pick #hint{display:block;position:absolute;z-index:1000;top:calc(64px + env(safe-area-inset-top));left:14px;right:14px;padding:10px 12px;border-radius:10px;background:var(--ink);color:#fff;text-align:center}
+body.pick #pin{display:block;position:absolute;z-index:900;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:4px solid var(--green);border-radius:50%;background:#ffffffaa;pointer-events:none}
+body.pick.missing #pin{border-color:var(--orange)}
+.leaflet-top.leaflet-right{margin-top:calc(72px + env(safe-area-inset-top))}
+.dot{display:block;width:var(--s);height:var(--s);border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px #0005}
+.leaflet-popup-content{font:500 15px/1.4 "Bricolage Grotesque",system-ui,sans-serif;margin:12px 14px}
+.leaflet-popup-content img{display:block;width:100%;max-width:220px;border-radius:8px;margin:8px 0}
+.leaflet-popup-content p{margin:4px 0}
+.leaflet-popup-content .row{display:flex;gap:8px;margin-top:8px}
+.leaflet-popup-content .row button{padding:8px 10px;font-size:14px}
+dialog{width:min(92vw,420px);border:0;border-radius:14px;padding:18px;color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 12px;font-size:20px}
+label{display:block;margin:10px 0 4px}
+textarea,input[type=file]{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px}
+.hp{position:absolute;left:-9999px}
+.actions{display:flex;gap:10px;margin-top:16px}
+.actions button{flex:1}
+#toast{position:absolute;z-index:2000;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90vw;padding:10px 14px;border-radius:10px;background:var(--ink);color:#fff;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>My Civics Sense Corner<small>Find the nearest public dustbin</small></h1>
+  <button id="find" type="button">Find me</button>
+</header>
+<div id="map"></div>
+<div id="pin"></div>
+<div id="hint"></div>
+<div id="bar">
+  <button id="addBin" type="button">Add a dustbin</button>
+  <button id="addMissing" type="button">No dustbin here</button>
+</div>
+<div id="pickbar">
+  <button id="cancel" type="button">Cancel</button>
+  <button id="confirm" type="button">Use this spot</button>
+</div>
+<div id="toast" role="status"></div>
+
+<dialog id="sheet">
+  <form id="form">
+    <h2 id="title">Add a dustbin</h2>
+    <label for="note" id="notelabel">Where exactly is it?</label>
+    <textarea id="note" maxlength="200" minlength="8" rows="2" required placeholder="Opposite the bus stand gate"></textarea>
+    <small id="notehelp">Write the road, shop or landmark nearby so others can find it.</small>
+    <label for="photo">Photo (optional)</label>
+    <input id="photo" type="file" accept="image/*">
+    <small>Photograph only the bin or the place. Keep people and number plates out of the photo.</small>
+    <input id="hp" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="actions">
+      <button type="button" id="close" style="background:#fff;color:var(--ink);border:1px solid var(--line)">Back</button>
+      <button type="submit" id="send">Save pin</button>
     </div>
-    <div id="pickbar">
-      <button id="cancel" type="button">Cancel</button>
-      <button id="confirm" type="button">Use this spot</button>
-    </div>
-    <div id="toast" role="status"></div>
+  </form>
+</dialog>
 
-    <dialog id="sheet">
-      <form id="form">
-        <h2 id="title">Add a dustbin</h2>
-        <label for="note">Landmark or note (optional)</label>
-        <textarea
-          id="note"
-          maxlength="200"
-          rows="2"
-          placeholder="Opposite the bus stand gate"
-        ></textarea>
-        <label for="photo">Photo (optional)</label>
-        <input id="photo" type="file" accept="image/*" />
-        <small
-          >Photograph only the bin or the place. Keep people and number plates
-          out of the photo.</small
-        >
-        <input
-          id="hp"
-          class="hp"
-          tabindex="-1"
-          autocomplete="off"
-          aria-hidden="true"
-        />
-        <div class="actions">
-          <button
-            type="button"
-            id="close"
-            style="
-              background: #fff;
-              color: var(--ink);
-              border: 1px solid var(--line);
-            "
-          >
-            Back
-          </button>
-          <button type="submit" id="send">Save pin</button>
-        </div>
-      </form>
-    </dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.8/dist/umd/supabase.min.js"></script>
+<script>
+// Paste your Supabase values here. The anon key is meant to be public;
+// the row-level security rules in schema.sql are what protect your data.
+const SUPABASE_URL = 'https://qddjqkuxznsywscnhjxy.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-YvXFpiyqyFf2cDurflWnw_8j5yWPLl';
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.8/dist/umd/supabase.min.js"></script>
-    <script>
-      // Paste your Supabase values here. The anon key is meant to be public;
-      // the row-level security rules in schema.sql are what protect your data.
-      const SUPABASE_URL = "https://qddjqkuxznsywscnhjxy.supabase.co";
-      const SUPABASE_KEY = "sb_publishable_-YvXFpiyqyFf2cDurflWnw_8j5yWPLl";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const map = L.map('map', {zoomControl:false}).setView([22.5, 79], 5);
+L.control.zoom({position:'topright'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const mine = L.layerGroup().addTo(map), osm = L.layerGroup().addTo(map);
+const icon = (c, s) => L.divIcon({className:'', html:`<span class="dot" style="--c:${c};--s:${s}px"></span>`, iconSize:[s, s]});
 
-      const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      const $ = (id) => document.getElementById(id);
-      const map = L.map("map", { zoomControl: false }).setView([22.5, 79], 5);
-      L.control.zoom({ position: "topright" }).addTo(map);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors",
-      }).addTo(map);
-      const mine = L.layerGroup().addTo(map),
-        osm = L.layerGroup().addTo(map);
-      const icon = (c, s) =>
-        L.divIcon({
-          className: "",
-          html: `<span class="dot" style="--c:${c};--s:${s}px"></span>`,
-          iconSize: [s, s],
-        });
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3500); }
 
-      function toast(msg) {
-        const t = $("toast");
-        t.textContent = msg;
-        t.classList.add("on");
-        setTimeout(() => t.classList.remove("on"), 3500);
-      }
+function locate(){
+  if(!navigator.geolocation) return toast('Location is not available. Move the map to your area.');
+  navigator.geolocation.getCurrentPosition(
+    p => map.setView([p.coords.latitude, p.coords.longitude], 17),
+    () => toast('Location is off. Move the map to your area instead.'),
+    {enableHighAccuracy:true, timeout:10000});
+}
+$('find').onclick = locate;
+locate();
 
-      function locate() {
-        if (!navigator.geolocation)
-          return toast("Location is not available. Move the map to your area.");
-        navigator.geolocation.getCurrentPosition(
-          (p) => map.setView([p.coords.latitude, p.coords.longitude], 17),
-          () => toast("Location is off. Move the map to your area instead."),
-          { enableHighAccuracy: true, timeout: 10000 },
-        );
-      }
-      $("find").onclick = locate;
-      locate();
+// Pins from this site's users (built with DOM methods so notes can never run as HTML)
+function popup(b){
+  const d = document.createElement('div');
+  const h = document.createElement('strong'); h.textContent = b.kind === 'bin' ? 'Dustbin' : 'A dustbin is needed here'; d.append(h);
+  if(b.note){ const p = document.createElement('p'); p.textContent = b.note; d.append(p); }
+  if(b.photo_url){ const i = document.createElement('img'); i.src = b.photo_url; i.alt = ''; i.loading = 'lazy'; d.append(i); }
+  const m = document.createElement('small'); m.textContent = 'Last confirmed ' + new Date(b.last_confirmed).toLocaleDateString(); d.append(m);
+  if(b.kind === 'bin'){
+    const row = document.createElement('div'); row.className = 'row';
+    [['Still here', true, 'var(--green)'], ['It is gone', false, 'var(--orange)']].forEach(([label, still, bg]) => {
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = label; x.style.background = bg;
+      x.onclick = () => vote(b.id, still, row); row.append(x);
+    });
+    d.append(row);
+  }
+  return d;
+}
+async function vote(id, still, row){
+  let seen = {}; try{ seen = JSON.parse(localStorage.getItem('votes') || '{}'); }catch{}
+  if(seen[id]) return toast('You already answered for this one.');
+  const {error} = await db.rpc('vote_bin', {bin_id:id, still});
+  if(error) return toast('Could not save your answer. Try again.');
+  seen[id] = 1; try{ localStorage.setItem('votes', JSON.stringify(seen)); }catch{}
+  row.textContent = 'Thanks, noted.';
+}
+async function loadMine(){
+  if(map.getZoom() < 11) return;
+  const b = map.getBounds();
+  const {data, error} = await db.from('bins').select('*')
+    .gte('lat', b.getSouth()).lte('lat', b.getNorth()).gte('lng', b.getWest()).lte('lng', b.getEast()).limit(500);
+  if(error) return;
+  mine.clearLayers();
+  data.forEach(x => L.marker([x.lat, x.lng], {icon: icon(x.kind === 'bin' ? '#1f7a4d' : '#c2410c', 22)}).bindPopup(() => popup(x)).addTo(mine));
+}
 
-      // Pins from this site's users (built with DOM methods so notes can never run as HTML)
-      function popup(b) {
-        const d = document.createElement("div");
-        const h = document.createElement("strong");
-        h.textContent =
-          b.kind === "bin" ? "Dustbin" : "A dustbin is needed here";
-        d.append(h);
-        if (b.note) {
-          const p = document.createElement("p");
-          p.textContent = b.note;
-          d.append(p);
-        }
-        if (b.photo_url) {
-          const i = document.createElement("img");
-          i.src = b.photo_url;
-          i.alt = "";
-          i.loading = "lazy";
-          d.append(i);
-        }
-        const m = document.createElement("small");
-        m.textContent =
-          "Last confirmed " + new Date(b.last_confirmed).toLocaleDateString();
-        d.append(m);
-        if (b.kind === "bin") {
-          const row = document.createElement("div");
-          row.className = "row";
-          [
-            ["Still here", true, "var(--green)"],
-            ["It is gone", false, "var(--orange)"],
-          ].forEach(([label, still, bg]) => {
-            const x = document.createElement("button");
-            x.type = "button";
-            x.textContent = label;
-            x.style.background = bg;
-            x.onclick = () => vote(b.id, still, row);
-            row.append(x);
-          });
-          d.append(row);
-        }
-        return d;
-      }
-      async function vote(id, still, row) {
-        let seen = {};
-        try {
-          seen = JSON.parse(localStorage.getItem("votes") || "{}");
-        } catch {}
-        if (seen[id]) return toast("You already answered for this one.");
-        const { error } = await db.rpc("vote_bin", { bin_id: id, still });
-        if (error) return toast("Could not save your answer. Try again.");
-        seen[id] = 1;
-        try {
-          localStorage.setItem("votes", JSON.stringify(seen));
-        } catch {}
-        row.textContent = "Thanks, noted.";
-      }
-      async function loadMine() {
-        if (map.getZoom() < 11) return;
-        const b = map.getBounds();
-        const { data, error } = await db
-          .from("bins")
-          .select("*")
-          .gte("lat", b.getSouth())
-          .lte("lat", b.getNorth())
-          .gte("lng", b.getWest())
-          .lte("lng", b.getEast())
-          .limit(500);
-        if (error) return;
-        mine.clearLayers();
-        data.forEach((x) =>
-          L.marker([x.lat, x.lng], {
-            icon: icon(x.kind === "bin" ? "#1f7a4d" : "#c2410c", 22),
-          })
-            .bindPopup(() => popup(x))
-            .addTo(mine),
-        );
-      }
+// Bins already mapped by OpenStreetMap volunteers (grey dots)
+const seenOsm = new Set();
+async function loadOsm(){
+  if(map.getZoom() < 15) return;
+  const b = map.getBounds();
+  const q = `[out:json][timeout:15];node["amenity"="waste_basket"](${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()});out;`;
+  try{
+    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:'data=' + encodeURIComponent(q)});
+    const j = await r.json();
+    j.elements.forEach(e => {
+      if(seenOsm.has(e.id)) return; seenOsm.add(e.id);
+      L.marker([e.lat, e.lon], {icon: icon('#6b7f74', 14)}).bindPopup('Dustbin mapped on OpenStreetMap').addTo(osm);
+    });
+  }catch{}
+}
+let timer;
+map.on('moveend', () => { clearTimeout(timer); timer = setTimeout(() => { loadMine(); loadOsm(); }, 600); });
 
-      // Bins already mapped by OpenStreetMap volunteers (grey dots)
-      const seenOsm = new Set();
-      async function loadOsm() {
-        if (map.getZoom() < 15) return;
-        const b = map.getBounds();
-        const q = `[out:json][timeout:15];node["amenity"="waste_basket"](${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()});out;`;
-        try {
-          const r = await fetch("https://overpass-api.de/api/interpreter", {
-            method: "POST",
-            body: "data=" + encodeURIComponent(q),
-          });
-          const j = await r.json();
-          j.elements.forEach((e) => {
-            if (seenOsm.has(e.id)) return;
-            seenOsm.add(e.id);
-            L.marker([e.lat, e.lon], { icon: icon("#6b7f74", 14) })
-              .bindPopup("Dustbin mapped on OpenStreetMap")
-              .addTo(osm);
-          });
-        } catch {}
-      }
-      let timer;
-      map.on("moveend", () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          loadMine();
-          loadOsm();
-        }, 600);
-      });
+// Adding a pin: move the map under the fixed pin, confirm, then fill the short form
+let kind = null;
+function startPick(k){
+  kind = k; document.body.classList.add('pick'); document.body.classList.toggle('missing', k === 'missing');
+  $('hint').textContent = k === 'bin' ? 'Move the map so the ring sits on the dustbin' : 'Move the map so the ring sits where a dustbin is needed';
+  $('title').textContent = k === 'bin' ? 'Add a dustbin' : 'Report: no dustbin here';
+  $('notelabel').textContent = k === 'bin' ? 'Where exactly is the dustbin?' : 'Which place needs a dustbin?';
+  $('note').placeholder = k === 'bin' ? 'Opposite the bus stand gate' : 'Market entrance, no bin for a long stretch';
+  $('notehelp').textContent = k === 'bin' ? 'Write the road, shop or landmark nearby so others can find it.' : 'Write the place and what is around it, so the right office can find it.';
+  if(map.getZoom() < 17) map.setZoom(17);
+}
+const endPick = () => document.body.classList.remove('pick');
+$('addBin').onclick = () => startPick('bin');
+$('addMissing').onclick = () => startPick('missing');
+$('cancel').onclick = endPick;
+$('confirm').onclick = async () => {
+  $('note').value = ''; $('sheet').showModal();
+  const c = map.getCenter();
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${c.lat}&lon=${c.lng}`);
+    const a = (await r.json()).address || {};
+    const bits = [a.road, a.suburb || a.neighbourhood || a.village].filter(Boolean);
+    if(bits.length && !$('note').value) $('note').value = 'Near ' + bits.join(', ');
+  }catch{}
+};
+$('close').onclick = () => $('sheet').close();
 
-      // Adding a pin: move the map under the fixed pin, confirm, then fill the short form
-      let kind = null;
-      function startPick(k) {
-        kind = k;
-        document.body.classList.add("pick");
-        document.body.classList.toggle("missing", k === "missing");
-        $("hint").textContent =
-          k === "bin"
-            ? "Move the map so the ring sits on the dustbin"
-            : "Move the map so the ring sits where a dustbin is needed";
-        $("title").textContent =
-          k === "bin" ? "Add a dustbin" : "Report: no dustbin here";
-        if (map.getZoom() < 17) map.setZoom(17);
-      }
-      const endPick = () => document.body.classList.remove("pick");
-      $("addBin").onclick = () => startPick("bin");
-      $("addMissing").onclick = () => startPick("missing");
-      $("cancel").onclick = endPick;
-      $("confirm").onclick = () => $("sheet").showModal();
-      $("close").onclick = () => $("sheet").close();
-
-      // Re-drawing the photo to a canvas shrinks it and removes hidden location data (EXIF)
-      function shrink(file) {
-        return new Promise((ok, no) => {
-          const i = new Image();
-          i.onload = () => {
-            const s = Math.min(1, 1280 / Math.max(i.width, i.height)),
-              c = document.createElement("canvas");
-            c.width = Math.round(i.width * s);
-            c.height = Math.round(i.height * s);
-            c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-            URL.revokeObjectURL(i.src);
-            c.toBlob(ok, "image/jpeg", 0.8);
-          };
-          i.onerror = no;
-          i.src = URL.createObjectURL(file);
-        });
-      }
-      $("form").onsubmit = async (e) => {
-        e.preventDefault();
-        if ($("hp").value) return;
-        const btn = $("send");
-        btn.disabled = true;
-        const c = map.getCenter();
-        try {
-          let url = null;
-          const f = $("photo").files[0];
-          if (f) {
-            const path = crypto.randomUUID() + ".jpg";
-            const up = await db.storage
-              .from("bin-photos")
-              .upload(path, await shrink(f), { contentType: "image/jpeg" });
-            if (up.error) throw up.error;
-            url = db.storage.from("bin-photos").getPublicUrl(path)
-              .data.publicUrl;
-          }
-          const { error } = await db
-            .from("bins")
-            .insert({
-              kind,
-              lat: c.lat,
-              lng: c.lng,
-              note: $("note").value.trim() || null,
-              photo_url: url,
-            });
-          if (error) throw error;
-          toast("Thank you. Your pin is on the map.");
-          $("sheet").close();
-          $("form").reset();
-          endPick();
-          loadMine();
-        } catch (err) {
-          toast("Could not save. Check your connection and try again.");
-        }
-        btn.disabled = false;
-      };
-    </script>
-  </body>
+// Re-drawing the photo to a canvas shrinks it and removes hidden location data (EXIF)
+function shrink(file){
+  return new Promise((ok, no) => {
+    const i = new Image();
+    i.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(i.width, i.height)), c = document.createElement('canvas');
+      c.width = Math.round(i.width * s); c.height = Math.round(i.height * s);
+      c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(i.src); c.toBlob(ok, 'image/jpeg', .8);
+    };
+    i.onerror = no; i.src = URL.createObjectURL(file);
+  });
+}
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if($('hp').value) return;
+  const btn = $('send'); btn.disabled = true;
+  const c = map.getCenter();
+  try{
+    let url = null; const f = $('photo').files[0];
+    if(f){
+      const path = crypto.randomUUID() + '.jpg';
+      const up = await db.storage.from('bin-photos').upload(path, await shrink(f), {contentType:'image/jpeg'});
+      if(up.error) throw up.error;
+      url = db.storage.from('bin-photos').getPublicUrl(path).data.publicUrl;
+    }
+    const {error} = await db.from('bins').insert({kind, lat:c.lat, lng:c.lng, note:$('note').value.trim() || null, photo_url:url});
+    if(error) throw error;
+    toast('Thank you. Your pin is on the map.');
+    $('sheet').close(); $('form').reset(); endPick(); loadMine();
+  }catch(err){ toast('Could not save. Check your connection and try again.'); }
+  btn.disabled = false;
+};
+</script>
+</body>
 </html>
